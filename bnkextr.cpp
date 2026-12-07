@@ -219,6 +219,7 @@ int ExtractBank(const std::filesystem::path& bnk_filename, std::fstream& bnk_fil
     auto event_objects = std::map<std::uint32_t, EventObject>{};
     auto event_action_objects = std::map<std::uint32_t, EventActionObject>{};
 
+    // A failed read leaves the stream failed, so the section seek does nothing and this loop ends
     while (ReadContent(bnk_file, content_section))
     {
         const std::size_t section_pos = bnk_file.tellg();
@@ -238,10 +239,14 @@ int ExtractBank(const std::filesystem::path& bnk_filename, std::fstream& bnk_fil
         }
         else if (Compare(content_section.sign, "DIDX"))
         {
-            // Read file indices
-            for (auto i = 0U; i < content_section.size; i += sizeof(content_index))
+            // Read file indices, bytes left over after the last whole entry are skipped by the section seek
+            for (auto i = std::size_t{ 0 }; i + sizeof(content_index) <= content_section.size; i += sizeof(content_index))
             {
-                ReadContent(bnk_file, content_index);
+                if (!ReadContent(bnk_file, content_index))
+                {
+                    break;
+                }
+
                 files.push_back(content_index);
             }
         }
@@ -261,7 +266,11 @@ int ExtractBank(const std::filesystem::path& bnk_filename, std::fstream& bnk_fil
             for (auto i = 0U; i < object_count; ++i)
             {
                 auto object = Object{};
-                ReadContent(bnk_file, object);
+
+                if (!ReadContent(bnk_file, object))
+                {
+                    break;
+                }
 
                 // The object size counts the bytes after the size field, so it includes the ID that was just read
                 const std::size_t object_end = static_cast<std::size_t>(bnk_file.tellg()) + object.size - sizeof(object.id);
@@ -284,7 +293,12 @@ int ExtractBank(const std::filesystem::path& bnk_filename, std::fstream& bnk_fil
                     for (auto j = 0U; j < event.action_count; ++j)
                     {
                         auto action_id = std::uint32_t{ 0 };
-                        ReadContent(bnk_file, action_id);
+
+                        if (!ReadContent(bnk_file, action_id))
+                        {
+                            break;
+                        }
+
                         event.action_ids.push_back(action_id);
                     }
 
