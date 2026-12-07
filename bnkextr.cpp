@@ -240,6 +240,9 @@ int ExtractBank(const std::filesystem::path& bnk_filename, std::fstream& bnk_fil
                 auto object = Object{};
                 ReadContent(bnk_file, object);
 
+                // The object size counts the bytes after the size field, so it includes the ID that was just read
+                const std::size_t object_end = static_cast<std::size_t>(bnk_file.tellg()) + object.size - sizeof(object.id);
+
                 if (object.type == ObjectType::Event)
                 {
                     auto event = EventObject{};
@@ -290,13 +293,10 @@ int ExtractBank(const std::filesystem::path& bnk_filename, std::fstream& bnk_fil
                         event_action.parameters.push_back(parameter);
                     }
 
-                    bnk_file.seekg(1, std::ios_base::cur);
-                    bnk_file.seekg(object.size - 13 - event_action.parameter_count * 2, std::ios_base::cur);
-
                     event_action_objects[object.id] = event_action;
                 }
 
-                bnk_file.seekg(object.size - sizeof(std::uint32_t), std::ios_base::cur);
+                bnk_file.seekg(object_end);
                 objects.push_back(object);
             }
         }
