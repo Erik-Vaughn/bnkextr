@@ -181,6 +181,29 @@ bool HasArgument(const std::vector<std::filesystem::path>& arguments, const std:
     return std::find(arguments.begin(), arguments.end(), argument) != arguments.end();
 }
 
+bool CopyContent(std::fstream& source, const std::uint64_t offset, std::uint64_t size, const std::filesystem::path& target_filename)
+{
+    auto target = std::fstream{ target_filename, std::ios::out | std::ios::binary };
+
+    if (!target.is_open())
+    {
+        return false;
+    }
+
+    auto buffer = std::vector<char>(1024U * 1024U, 0);
+    source.seekg(offset);
+
+    while (size > 0U && source)
+    {
+        const auto chunk = static_cast<std::streamsize>(std::min<std::uint64_t>(size, buffer.size()));
+        source.read(buffer.data(), chunk);
+        target.write(buffer.data(), source.gcount());
+        size -= static_cast<std::uint64_t>(chunk);
+    }
+
+    return size == 0U && source && target;
+}
+
 int ExtractBank(const std::filesystem::path& bnk_filename, std::fstream& bnk_file, const Options& options)
 {
     const auto swap_byte_order = options.swap_byte_order;
@@ -374,29 +397,33 @@ int ExtractBank(const std::filesystem::path& bnk_filename, std::fstream& bnk_fil
     std::cout << "Found " << files.size() << " WEM files\n";
     std::cout << "Start extracting...\n";
 
+    bnk_file.seekg(0, std::ios_base::end);
+    const auto bank_size = static_cast<std::uint64_t>(bnk_file.tellg());
+
     for (auto& [id, offset, size] : files)
     {
-        auto wem_filename = output_directory;
-        wem_filename = wem_filename.append(std::to_string(id)).replace_extension(".wem");
-        auto wem_file = std::fstream{ wem_filename, std::ios::out | std::ios::binary };
-
         if (swap_byte_order)
         {
             size = Swap32(size);
             offset = Swap32(offset);
         }
 
-        if (!wem_file.is_open())
+        const auto wem_offset = std::uint64_t{ data_offset } + offset;
+
+        if (wem_offset + size > bank_size)
         {
-            std::cout << "Unable to write file '" << wem_filename.u8string() << "'\n";
+            std::cout << "Skipping " << id << ", it points outside of the bank\n";
             continue;
         }
 
-        auto data = std::vector<char>(size, 0U);
+        auto wem_filename = output_directory;
+        wem_filename = wem_filename.append(std::to_string(id)).replace_extension(".wem");
 
-        bnk_file.seekg(data_offset + offset);
-        bnk_file.read(data.data(), size);
-        wem_file.write(data.data(), size);
+        if (!CopyContent(bnk_file, wem_offset, size, wem_filename))
+        {
+            std::cout << "Unable to write file '" << wem_filename.u8string() << "'\n";
+            bnk_file.clear();
+        }
     }
 
     std::cout << "Files were extracted to: " << output_directory.u8string() << "\n";
@@ -491,29 +518,6 @@ bool ReadPackageEntries(std::fstream& file, const std::uint32_t table_size, cons
 
     file.seekg(table_end);
     return static_cast<bool>(file);
-}
-
-bool CopyContent(std::fstream& source, const std::uint64_t offset, std::uint64_t size, const std::filesystem::path& target_filename)
-{
-    auto target = std::fstream{ target_filename, std::ios::out | std::ios::binary };
-
-    if (!target.is_open())
-    {
-        return false;
-    }
-
-    auto buffer = std::vector<char>(1024U * 1024U, 0);
-    source.seekg(offset);
-
-    while (size > 0U && source)
-    {
-        const auto chunk = static_cast<std::streamsize>(std::min<std::uint64_t>(size, buffer.size()));
-        source.read(buffer.data(), chunk);
-        target.write(buffer.data(), source.gcount());
-        size -= static_cast<std::uint64_t>(chunk);
-    }
-
-    return size == 0U && source && target;
 }
 
 int ExtractPackage(const std::filesystem::path& pck_filename, std::fstream& pck_file, const Options& options)
