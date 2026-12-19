@@ -724,12 +724,20 @@ int Run(const std::vector<std::filesystem::path>& arguments)
     file.clear();
     file.seekg(0);
 
-    if (Compare(sign, "AKPK"))
+    try
     {
-        return ExtractPackage(filename, file, options);
-    }
+        if (Compare(sign, "AKPK"))
+        {
+            return ExtractPackage(filename, file, options);
+        }
 
-    return ExtractBank(filename, file, options);
+        return ExtractBank(filename, file, options);
+    }
+    catch (const std::filesystem::filesystem_error& error)
+    {
+        std::cout << "Filesystem error: " << error.what() << "\n";
+        return EXIT_FAILURE;
+    }
 }
 
 // Windows only passes Unicode arguments through the wide entry point
