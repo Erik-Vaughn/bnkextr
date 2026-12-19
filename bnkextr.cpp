@@ -415,6 +415,7 @@ int ExtractBank(const std::filesystem::path& bnk_filename, std::fstream& bnk_fil
 
     bnk_file.seekg(0, std::ios_base::end);
     const auto bank_size = static_cast<std::uint64_t>(bnk_file.tellg());
+    auto failed = false;
 
     for (auto& [id, offset, size] : files)
     {
@@ -439,11 +440,12 @@ int ExtractBank(const std::filesystem::path& bnk_filename, std::fstream& bnk_fil
         {
             std::cout << "Unable to write file '" << wem_filename.u8string() << "'\n";
             bnk_file.clear();
+            failed = true;
         }
     }
 
     std::cout << "Files were extracted to: " << output_directory.u8string() << "\n";
-    return EXIT_SUCCESS;
+    return failed ? EXIT_FAILURE : EXIT_SUCCESS;
 }
 
 std::uint32_t ReadUInt32(std::fstream& file, const bool swap_byte_order)
@@ -633,6 +635,7 @@ int ExtractPackage(const std::filesystem::path& pck_filename, std::fstream& pck_
     std::cout << "Start extracting...\n";
 
     const auto package_size = file_size(pck_filename);
+    auto failed = false;
     const auto extract = [&](const std::vector<PackageEntry>& entries, const std::string& type, const std::string& extension)
     {
         for (const auto& entry : entries)
@@ -667,6 +670,7 @@ int ExtractPackage(const std::filesystem::path& pck_filename, std::fstream& pck_
             {
                 std::cout << "Unable to write file '" << filename.u8string() << "'\n";
                 pck_file.clear();
+                failed = true;
                 continue;
             }
 
@@ -674,7 +678,10 @@ int ExtractPackage(const std::filesystem::path& pck_filename, std::fstream& pck_
             {
                 // Embedded sound banks get extracted as well, always into their own directory
                 auto bnk_file = std::fstream{ filename, std::ios::binary | std::ios::in };
-                ExtractBank(filename, bnk_file, Options{ swap_byte_order, false, options.dump_objects });
+                if (ExtractBank(filename, bnk_file, Options{ swap_byte_order, false, options.dump_objects }) != EXIT_SUCCESS)
+                {
+                    failed = true;
+                }
             }
         }
     };
@@ -684,7 +691,7 @@ int ExtractPackage(const std::filesystem::path& pck_filename, std::fstream& pck_
     extract(externals, "External", ".wem");
 
     std::cout << "Files were extracted to: " << output_directory.u8string() << "\n";
-    return EXIT_SUCCESS;
+    return failed ? EXIT_FAILURE : EXIT_SUCCESS;
 }
 
 int Run(const std::vector<std::filesystem::path>& arguments)
