@@ -345,9 +345,11 @@ int ExtractBank(const std::filesystem::path& bnk_filename, std::fstream& bnk_fil
     // Reset EOF
     bnk_file.clear();
 
+    const auto has_wem_files = data_offset != 0U && !files.empty();
     auto output_directory = bnk_filename.parent_path();
 
-    if (!no_directory)
+    // The directory is only created when something gets written into it
+    if (!no_directory && (dump_objects || has_wem_files))
     {
         output_directory = CreateOutputDirectory(bnk_filename);
     }
@@ -402,7 +404,7 @@ int ExtractBank(const std::filesystem::path& bnk_filename, std::fstream& bnk_fil
     }
 
     // Extract WEM files
-    if (data_offset == 0U || files.empty())
+    if (!has_wem_files)
     {
         std::cout << "No WEM files discovered to be extracted\n";
         return EXIT_SUCCESS;
