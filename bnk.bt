@@ -28,7 +28,7 @@ struct DATA
     {
         FSkip(didx.entry[i].offset - offset); // Skip buffer/alignment region
         DATA_Track track(didx.entry[i].length);
-        offset = didx.entry[i].length;
+        offset = didx.entry[i].offset + didx.entry[i].length;
     }    
 };
 
@@ -152,15 +152,17 @@ struct HIRC_EventAction
     HIRC_EventActionParameterType parameterTypes[parameterCount];
     byte parameters[parameterCount];
     byte _null<hidden=true>;
-    if (actionType == 12) // Set State
+    if (actionType == SetState)
     {
         uint stateGroupId;
         uint stateId;
+        byte _unknown[length - 13 - (sizeof(byte) * parameterCount * 2) - 8];
     }
-    else if (actionType == 19) // Set Switch
+    else if (actionType == SetSwitch)
     {
         uint switchGroupId;
         uint groupId;
+        byte _unknown[length - 13 - (sizeof(byte) * parameterCount * 2) - 8];
     }
     else
     {
