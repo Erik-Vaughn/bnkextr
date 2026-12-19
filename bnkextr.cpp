@@ -9,9 +9,6 @@
 #include <map>
 #include <set>
 
-struct Index;
-struct Section;
-
 #pragma pack(push, 1)
 struct Index
 {
