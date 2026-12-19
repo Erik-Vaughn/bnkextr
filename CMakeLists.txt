@@ -26,4 +26,4 @@ endif()
 
 # Install executable
 install(TARGETS ${PROJECT_NAME}
-		RUNTIME DESTINATION .)
+		RUNTIME DESTINATION bin)
