@@ -386,7 +386,7 @@ int ExtractBank(const std::filesystem::path& bnk_filename, std::fstream& bnk_fil
                 object_file << "\tType: EventAction\n";
                 object_file << "\tAction Scope: " << static_cast<int>(event_action_objects[id].scope) << "\n";
                 object_file << "\tAction Type: " << static_cast<int>(event_action_objects[id].action_type) << "\n";
-                object_file << "\tGame Object ID: " << static_cast<int>(event_action_objects[id].game_object_id) << "\n";
+                object_file << "\tGame Object ID: " << event_action_objects[id].game_object_id << "\n";
                 object_file << "\tNumber of Parameters: " << static_cast<int>(event_action_objects[id].parameter_count) << "\n";
 
                 for (auto j = 0; j < event_action_objects[id].parameter_count; ++j)
